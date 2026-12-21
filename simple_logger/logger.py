@@ -576,7 +576,7 @@ class MultiProcessRotatingFileHandler(RotatingFileHandler):
                     self.flush()
             finally:
                 self.release()
-        except Exception:  # noqa: BLE001
+        except Exception:  # ruff: ignore[catch-exception-or-base-exception]
             self.handleError(record)
 
     def close(self) -> None:
