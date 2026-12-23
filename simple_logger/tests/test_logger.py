@@ -52,7 +52,7 @@ def test_mask_sensitive(tmp_log_file: Path, logger_with_mask: Any, logger_with_m
     logger_with_mask_and_pattarns.info("My pt1 Pass!Word123 for all")
     logger_with_mask_and_pattarns.info("My Pt2\n Tok8n!123 for all")
 
-    with open(tmp_log_file) as fd:
+    with open(tmp_log_file, encoding="utf-8") as fd:
         content = fd.read()
 
     assert "My password *****  for all" in content
@@ -86,7 +86,7 @@ def test_levels(tmp_log_file: Path, basic_logger: Any) -> None:
     basic_logger.success("Success message")
     basic_logger.info("last message")
 
-    with open(tmp_log_file) as fd:
+    with open(tmp_log_file, encoding="utf-8") as fd:
         content = fd.read()
 
     assert "Info message" in content
@@ -108,7 +108,7 @@ def test_duplicate_filter_with_percent_placeholders(tmp_log_file: Path) -> None:
 
     logger.info("Report generated for job_id: %s", job_id)
 
-    with open(tmp_log_file) as fd:
+    with open(tmp_log_file, encoding="utf-8") as fd:
         content = fd.read()
 
     assert "repeated 4 times" in content
@@ -202,7 +202,7 @@ def _assert_multiprocess_rollover(
     backups.sort(key=lambda item: item[0], reverse=True)
     chronological_files = [path for _, path in backups] + [tmp_log_file]
 
-    active_lines = tmp_log_file.read_text().splitlines()
+    active_lines = tmp_log_file.read_text(encoding="utf-8").splitlines()
     backup_lines_by_file = [path.read_text().splitlines() for _, path in backups]
     for w in range(num_workers):
         final_line = f"worker={w} idx={count - 1} {'x' * 40}"
@@ -293,7 +293,7 @@ def test_reopen_if_rotated_and_missing_file(tmp_log_file: Path) -> None:
         os.rename(tmp_log_file, rotated_path)
 
         handler.emit(_make_record("after-external-rotate"))
-        assert "after-external-rotate" in tmp_log_file.read_text()
+        assert "after-external-rotate" in tmp_log_file.read_text(encoding="utf-8")
         assert "after-external-rotate" not in rotated_path.read_text()
 
         # Simulate deleted log file (FileNotFoundError in _reopen_if_rotated)
@@ -326,13 +326,13 @@ def test_should_rollover_edge_cases(tmp_log_file: Path, monkeypatch: pytest.Monk
         assert handler.stream is not None
 
         # Non-regular file check returns False when file is non-empty.
-        tmp_log_file.write_text("1234567890")
+        tmp_log_file.write_text("1234567890", encoding="utf-8")
         monkeypatch.setattr(os.path, "isfile", lambda _p: False)
         assert handler.shouldRollover(_make_record("x" * 50)) is False
         monkeypatch.undo()
 
         # External write pushes disk size over maxBytes -> True even though this handler wrote nothing.
-        tmp_log_file.write_text("x" * 45)
+        tmp_log_file.write_text("x" * 45, encoding="utf-8")
         assert handler.shouldRollover(_make_record("123456")) is True
 
         # maxBytes == 0 disables rollover.
@@ -349,7 +349,7 @@ def test_do_rollover_skips_below_max_bytes(tmp_log_file: Path) -> None:
         assert 0 < tmp_log_file.stat().st_size < 100
         handler.doRollover()
         assert not tmp_log_file.with_name("test.log.1").exists()
-        assert tmp_log_file.read_text() == "small-line\n"
+        assert tmp_log_file.read_text(encoding="utf-8") == "small-line\n"
     finally:
         handler.close()
 
@@ -372,9 +372,9 @@ def test_do_rollover_skips_when_already_rotated_empty_or_missing(tmp_log_file: P
         handler.emit(_make_record("initial"))
         os.rename(tmp_log_file, tmp_log_file.with_name("test.log.1"))
         external_content = f"from-other-process-{'x' * 50}\n"
-        tmp_log_file.write_text(external_content)
+        tmp_log_file.write_text(external_content, encoding="utf-8")
         handler.doRollover()
-        assert tmp_log_file.read_text() == external_content
+        assert tmp_log_file.read_text(encoding="utf-8") == external_content
         assert tmp_log_file.with_name("test.log.1").read_text() == "initial\n"
     finally:
         handler.close()
@@ -463,7 +463,7 @@ def test_lock_fallback_and_no_lock_preserves_writes(tmp_log_file: Path, monkeypa
         assert fallback_path != handler._lock_path
         assert fallback_path.startswith(tempfile.gettempdir())
         assert handler._lock_fd is not None
-        assert "written-with-fallback-lock" in tmp_log_file.read_text()
+        assert "written-with-fallback-lock" in tmp_log_file.read_text(encoding="utf-8")
     finally:
         handler.close()
         if fallback_path and os.path.exists(fallback_path):
@@ -489,7 +489,7 @@ def test_lock_fallback_and_no_lock_preserves_writes(tmp_log_file: Path, monkeypa
         record = _make_record("rejected-without-lock")
         handler_no_lock.emit(record)
         mock_handle_error.assert_called_once_with(record)
-        content = tmp_log_file.read_text()
+        content = tmp_log_file.read_text(encoding="utf-8")
         assert "written-with-fallback-lock" in content
         assert "rejected-without-lock" not in content
     finally:
@@ -521,7 +521,7 @@ def test_process_lock_reopens_when_unlinked_or_replaced(tmp_log_file: Path) -> N
         assert handler._lock_fd is not None
         assert os.fstat(handler._lock_fd).st_ino == replaced_ino
 
-        content = tmp_log_file.read_text()
+        content = tmp_log_file.read_text(encoding="utf-8")
         assert "first" in content
         assert "after-unlink" in content
         assert "after-replace" in content
@@ -705,7 +705,7 @@ def test_do_rollover_retry_after_rotate_failure_does_not_reshift_backups(
         backup_3 = tmp_log_file.with_name("test.log.3")
         assert backup_1.read_text() == "backup-one-long-enough\n"
         assert backup_2.read_text() == "backup-two-long-enough\n"
-        assert tmp_log_file.read_text() == "active-log-long-enough\n"
+        assert tmp_log_file.read_text(encoding="utf-8") == "active-log-long-enough\n"
 
         real_rotate = handler.rotate
         monkeypatch.setattr(handler, "rotate", MagicMock(side_effect=PermissionError("rotate failed")))
@@ -715,7 +715,7 @@ def test_do_rollover_retry_after_rotate_failure_does_not_reshift_backups(
         assert not backup_1.exists()
         assert backup_2.read_text() == "backup-one-long-enough\n"
         assert backup_3.read_text() == "backup-two-long-enough\n"
-        assert tmp_log_file.read_text() == "active-log-long-enough\n"
+        assert tmp_log_file.read_text(encoding="utf-8") == "active-log-long-enough\n"
 
         monkeypatch.setattr(handler, "rotate", real_rotate)
         handler.doRollover()
@@ -723,7 +723,7 @@ def test_do_rollover_retry_after_rotate_failure_does_not_reshift_backups(
         assert backup_1.read_text() == "active-log-long-enough\n"
         assert backup_2.read_text() == "backup-one-long-enough\n"
         assert backup_3.read_text() == "backup-two-long-enough\n"
-        assert tmp_log_file.read_text() == ""
+        assert tmp_log_file.read_text(encoding="utf-8") == ""
     finally:
         handler.close()
 
@@ -757,7 +757,7 @@ def test_emit_formats_outside_process_lock(tmp_log_file: Path, monkeypatch: pyte
         handler.emit(_make_record(LazyMessage()))
 
         assert events == ["format", "lock_enter", "lock_exit"]
-        assert tmp_log_file.read_text() == "formatted-before-lock\n"
+        assert tmp_log_file.read_text(encoding="utf-8") == "formatted-before-lock\n"
     finally:
         handler.close()
 
@@ -767,7 +767,7 @@ def test_step_and_hash_levels(tmp_log_file: Path) -> None:
     try:
         log.step("Step message")
         log.hash("Secret value mysecret123 here", hash=["mysecret123"])
-        content = tmp_log_file.read_text()
+        content = tmp_log_file.read_text(encoding="utf-8")
         assert "STEP" in content
         assert "Step message" in content
         assert "HASH" in content
@@ -826,7 +826,7 @@ def test_lock_mode_and_primary_sidecar_no_split(
         assert fd is not None
         assert handler._active_lock_path == handler._lock_path
         handler.emit(_make_record("rdonly-lock-ok"))
-        assert "rdonly-lock-ok" in tmp_log_file.read_text()
+        assert "rdonly-lock-ok" in tmp_log_file.read_text(encoding="utf-8")
         handler._close_lock_fd()
 
         # Existing sidecar lock that cannot be opened at all raises PermissionError when maxBytes > 0
@@ -857,7 +857,7 @@ def test_lock_mode_and_primary_sidecar_no_split(
         denied_record = _make_record("unwritable-lock-denied")
         handler.emit(denied_record)
         mock_handle_error.assert_called_once_with(denied_record)
-        assert "unwritable-lock-denied" not in tmp_log_file.read_text()
+        assert "unwritable-lock-denied" not in tmp_log_file.read_text(encoding="utf-8")
     finally:
         handler.close()
 
@@ -889,7 +889,7 @@ def test_append_only_max_bytes_zero_skips_locks(
     handler = MultiProcessRotatingFileHandler(filename=tmp_log_file, maxBytes=0, backupCount=2)
     try:
         handler.emit(_make_record("append-only-record"))
-        assert "append-only-record" in tmp_log_file.read_text()
+        assert "append-only-record" in tmp_log_file.read_text(encoding="utf-8")
         assert not tmp_log_file.with_name("test.log.lock").exists()
         assert list(fake_tmp.iterdir()) == []
         assert handler._lock_fd is None
@@ -946,7 +946,7 @@ def test_shared_gid_fallback_convergence(
 
         writer_a.emit(_make_record("from-writer-a"))
         assert not tmp_log_file.with_name("test.log.lock").exists()
-        content = tmp_log_file.read_text()
+        content = tmp_log_file.read_text(encoding="utf-8")
         assert "from-writer-b" in content
         assert "from-writer-a" in content
     finally:
@@ -1186,7 +1186,7 @@ def test_secure_fallback_dir_and_file_validation(
 
         monkeypatch.setattr(os, "open", deny_primary_lock)
         handler.emit(_make_record("still-writes-after-rejected-fallback"))
-        assert "still-writes-after-rejected-fallback" in tmp_log_file.read_text()
+        assert "still-writes-after-rejected-fallback" in tmp_log_file.read_text(encoding="utf-8")
     finally:
         handler.close()
 
@@ -1206,7 +1206,7 @@ def test_flock_unsupported_and_unexpected_oserror(tmp_log_file: Path, monkeypatc
         handler.emit(_make_record("written-when-flock-unsupported"))
         assert handler._lock_fd is None
         assert handler._lock_pid is None
-        assert "written-when-flock-unsupported" in tmp_log_file.read_text()
+        assert "written-when-flock-unsupported" in tmp_log_file.read_text(encoding="utf-8")
 
         for err_no, err_msg in ((errno.EIO, "unexpected io error"), (errno.ENOLCK, "lock limit exhausted")):
 
@@ -1221,7 +1221,7 @@ def test_flock_unsupported_and_unexpected_oserror(tmp_log_file: Path, monkeypatc
             record = _make_record(f"flock-error-{err_no}")
             handler.emit(record)
             mock_handle_error.assert_called_once_with(record)
-            assert f"flock-error-{err_no}" not in tmp_log_file.read_text()
+            assert f"flock-error-{err_no}" not in tmp_log_file.read_text(encoding="utf-8")
     finally:
         handler.close()
 
@@ -1472,7 +1472,7 @@ def test_group_sidecar_open_retries_transient_permission_error(
         assert handler._active_lock_path == handler._lock_path
 
         handler.emit(_make_record("transient-retry-ok"))
-        assert "transient-retry-ok" in tmp_log_file.read_text()
+        assert "transient-retry-ok" in tmp_log_file.read_text(encoding="utf-8")
         handler._close_lock_fd()
 
         persistent_attempts = 0
@@ -1506,7 +1506,7 @@ def test_group_sidecar_open_retries_transient_permission_error(
         blocked_record = _make_record("persistent-lock-denied")
         handler.emit(blocked_record)
         mock_handle_error.assert_called_once_with(blocked_record)
-        assert "persistent-lock-denied" not in tmp_log_file.read_text()
+        assert "persistent-lock-denied" not in tmp_log_file.read_text(encoding="utf-8")
     finally:
         handler.close()
 
@@ -1530,7 +1530,7 @@ def test_do_rollover_preserves_group_mode_and_strips_on_gid_mismatch(
         handler.emit(_make_record("second-msg"))
         assert tmp_log_file.with_name("test.log.1").exists()
         assert stat.S_IMODE(tmp_log_file.stat().st_mode) == 0o660
-        assert "second-msg" in tmp_log_file.read_text()
+        assert "second-msg" in tmp_log_file.read_text(encoding="utf-8")
 
         original_gid = tmp_log_file.stat().st_gid
         real_fstat = os.fstat
@@ -1548,7 +1548,7 @@ def test_do_rollover_preserves_group_mode_and_strips_on_gid_mismatch(
 
         handler.emit(_make_record("third-message"))
         assert (stat.S_IMODE(tmp_log_file.stat().st_mode) & stat.S_IRWXG) == 0
-        assert "third-message" in tmp_log_file.read_text()
+        assert "third-message" in tmp_log_file.read_text(encoding="utf-8")
     finally:
         if handler is not None:
             handler.close()
