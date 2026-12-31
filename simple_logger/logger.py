@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import codecs
-import errno
 import hashlib
 import logging
 import os
@@ -18,11 +17,7 @@ from typing import Any
 
 from colorlog import ColoredFormatter
 
-fcntl: Any
-try:
-    import fcntl
-except ImportError:
-    fcntl = None
+from simple_logger._locking import _UNSUPPORTED_LOCK_ERRNOS, fcntl
 
 grp: Any
 pwd: Any
@@ -37,12 +32,6 @@ LOGGERS: dict[str, logging.Logger] = {}
 SUCCESS: int = 32
 HASH: int = 33
 STEP: int = 34
-_UNSUPPORTED_LOCK_ERRNOS: frozenset[int] = frozenset({
-    errno.ENOSYS,
-    errno.EOPNOTSUPP,
-    getattr(errno, "ENOTSUP", errno.EOPNOTSUPP),
-    errno.EINVAL,
-})
 
 
 def _is_trusted_owner(
