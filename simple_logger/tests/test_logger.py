@@ -98,6 +98,16 @@ def test_levels(tmp_log_file: Path, basic_logger: Any) -> None:
     assert "repeated 4 times" in content
 
 
+def test_duplicate_filter_compares_formatted_arguments(tmp_log_file: Path) -> None:
+    logger = get_logger(name="test_duplicate_job_ids", filename=str(tmp_log_file), console=False)
+    for job_id in (1, 2, 2, 2, 3):
+        logger.info("Starting job %d", job_id)
+
+    content = tmp_log_file.read_text(encoding="utf-8")
+    assert re.findall(r"Starting job (\d+)", content) == ["1", "2", "3"]
+    assert "Last log `Starting job %d` repeated 2 times" in content
+
+
 def test_duplicate_filter_with_percent_placeholders(tmp_log_file: Path) -> None:
     logger = get_logger(name="test_duplicate_filter_percent", filename=str(tmp_log_file), level=logging.DEBUG)
     url = "http://example.com"
