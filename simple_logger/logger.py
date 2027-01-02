@@ -70,10 +70,11 @@ def _is_trusted_owner(
 class DuplicateFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         self.repeated_number: int
-        self.last_log: tuple[str, int, str]
+        self.last_log: tuple[str, int, str, str]
 
         _repeated_number: int = getattr(self, "repeated_number", 0)
-        current_log = (record.module, record.levelno, record.msg)
+        # Compare formatted arguments but keep the template for the repetition summary.
+        current_log = (record.module, record.levelno, record.getMessage(), record.msg)
         if current_log != getattr(self, "last_log", None):
             if _repeated_number > 1:
                 # Escape % to prevent %-style formatting from treating them as placeholders
